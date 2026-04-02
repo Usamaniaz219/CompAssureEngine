@@ -1,0 +1,103 @@
+import json
+import os
+import logging
+import re
+from typing import Dict,Any,List
+
+from langchain_openai import AzureChatOpenAI,AzureOpenAIEmbeddings
+from langchain_community.vectorstores import AzureSearch
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.messages import SystemMessage, HumanMessage
+
+# import state schema
+from backend.src.graph.state import VideoAuditState,ComplianceIssue
+
+# import services
+from backend.src.services.video_indexer import VideoIndexerService
+
+# configure logging
+logger = logging.getLogger("brand-project-yt")
+logging.basicConfig(level=logging.INFO)
+
+# Node1 : Indexer
+def video_indexer_node(state: VideoAuditState)->Dict[str,Any]:
+    ''' Download the youtube video from the url
+     upload to the Azure video indexer
+    extract the insights '''
+    video_url = state.get("video_url")
+    video_id_input = state.get("video_id","video_demo")
+    logger.info(f"---[Node:Indexer] Processing:{video_url}---")
+    local_filename = "temp_audit_video.mp4"
+
+    try:
+        vi_service = VideoIndexerService()
+        #download
+        if "youtube.com" in video_url or "youtu.be" in video_url:
+            local_path = vi_service.download_youtube_video(video_url,output_path=local_filename)
+        else:
+            raise Exception("Unsupported video source. Only YouTube URLs are supported.")
+        # Upload
+        azure_video_id = vi_service.upload_video(local_path, video_name = video_id_input)
+        logger.info(f"Video uploaded to Azure Video Indexer with ID: {azure_video_id}")
+        
+        # clean up
+        if os.path.exists(local_path):
+            os.remove(local_path)
+            logger.info(f"Local file {local_path} removed after upload.")
+
+        # wait
+        raw_insights = vi_service.wait_for_processing(azure_video_id)
+
+        # extract
+        clean_data = vi_service.extract_data(raw_insights)
+        logger.info(f"-----[Node:Indexer] Extracted data is completed for the video: {video_url}")
+        return clean_data
+    except Exception as e:
+        logger.error(f"Error in video indexing node: {str(e)}")
+        return {"error": [str(e)],
+                "final_status":"FAIL",
+                "transcript": "",
+                "ocr_text": [],
+                }
+    
+
+# Node 2 : Compliance Auditor
+def audio_content_node(state:VideoAuditState)->Dict[str,Any]:
+    ''''Perform reterival augmented generation to audit the content - brand video'''
+    logger.info(f"---[Node:Auditor] quering Knowledge base and LLM ")
+    transcript = state.get("transcript","")
+    if not transcript:
+        logger.warning("----- No transcript available you should skip the audit ----- ")
+        return {"Final_Status": "FAIL",
+                "final_report": "Audit skipped - no transcript available"}
+    
+
+    # Initialize the Azure clients
+    llm = AzureChatOpenAI(
+         azure_deployment = os.getenv("AZURE_OPENAI_CHAT_DEPLOYMENT"),
+         openai_api_version = os.getenv("AZURE_OPENAI_API_VERSION"),
+            temperature=0.0)
+    
+
+    embeddings = AzureOpenAIEmbeddings(
+        azure_deployment = "text-embedding-3-small",
+        openai_api_version=os.getenv("AZURE_OPENAI_API_VERSION"),
+    )
+
+    vector_store = AzureSearch(
+        azure_search_endpoint = os.getenv("AZURE_SEARCH_ENDPOINT"),
+        azure_search_key = os.getenv("AZURE_SEARCH_API_KEY"),
+        index_name = os.getenv("AZURE_SEARCH_INDEX_NAME"),
+        embedding_function = embeddings.embed_query
+    )
+
+    # RAG Retrieval
+    ocr_text = state.get("ocr_text",[])
+    
+
+
+
+
+
+        
+
