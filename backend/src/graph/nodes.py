@@ -19,6 +19,7 @@ logger = logging.getLogger("brand-project-yt")
 logging.basicConfig(level=logging.INFO)
 
 # Node1 : Indexer
+# function responsible for converting video into text
 def video_indexer_node(state: VideoAuditState)->Dict[str,Any]:
     ''' Download the youtube video from the url
      upload to the Azure video indexer
@@ -61,7 +62,7 @@ def video_indexer_node(state: VideoAuditState)->Dict[str,Any]:
     
 
 # Node 2 : Compliance Auditor
-def audio_content_node(state:VideoAuditState)->Dict[str,Any]:
+def audit_content_node(state:VideoAuditState)->Dict[str,Any]:
     ''''Perform reterival augmented generation to audit the content - brand video'''
     logger.info(f"---[Node:Auditor] quering Knowledge base and LLM ")
     transcript = state.get("transcript","")
