@@ -59,9 +59,14 @@ class VideoIndexerService:
         logger.info(f"Starting download of YouTube video: {video_url}")
         ydl_opts = {
             "format": 'best[ext=mp4]',
-            "outtmpl": output_path,
-            "quiet": True,
-            "overwrites": True
+            "outtmpl": output_path, # output template
+            "quiet": False,
+            # "overwrites": True  
+            "no_warnings" : False,
+            "extractor_args" : {'youtube':{'player_client':['andriod','web']}},
+            'http_headers' : {
+                'User-Agent' : 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+            }
         }
 
         try:
