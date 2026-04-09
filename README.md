@@ -4,7 +4,7 @@
 
 Compliance Assurance Engine is a robust video compliance auditing system designed to automatically analyze and evaluate video content against regulatory and brand guidelines. It implements an AI driven, highly scalable pipeline that integrates state of the art Azure AI Services with the powerful workflow orchestration of LangGraph.
 
-The system downloads a target video (e.g., from YouTube), processes the audio and visual components using Azure Video Indexer to extract transcripts and OCR data, and then leverages a Retrieval-Augmented Generation (RAG) system using Azure OpenAI and Azure AI Search to confidently audit the content against established brand rules.
+The system downloads a target video (e.g., from YouTube), processes the audio and visual components using Azure Video Indexer to extract transcripts and OCR data, and then leverages a Retrieval Augmented Generation (RAG) system using Azure OpenAI and Azure AI Search to confidently audit the content against established brand rules.
 
 ## Core Architecture
 
