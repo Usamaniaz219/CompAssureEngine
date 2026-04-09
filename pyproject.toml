@@ -27,5 +27,5 @@ dependencies = [
     "sqlalchemy>=2.0.45",
     "streamlit>=1.52.2",
     "uvicorn>=0.40.0",
-    "yt-dlp>=2025.1.12"
+    
 ]

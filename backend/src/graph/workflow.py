@@ -6,10 +6,10 @@ START -> index_video_node -> audit_content_node -> END
 
 '''
 
-from LangGraph.graph import StateGraph, END
-from backend.src.graph.stateVideoAuditState,  impoort VideoAuditState
+from langgraph.graph import StateGraph, END
+from backend.src.graph.state import VideoAuditState
 
-from backend.src.graph.nodes import index_video_node, audit_content_node
+from backend.src.graph.nodes import video_indexer_node, audit_content_node
 
 def create_graph():
     '''' Create the DAG for video compliance audit process
@@ -19,7 +19,7 @@ def create_graph():
     # initialize the graph with the state schema
     workflow = StateGraph(VideoAuditState)
     # Add the nodes
-    workflow.add_node("indexer",index_video_node)
+    workflow.add_node("indexer",video_indexer_node)
     workflow.add_node("auditor",audit_content_node)
     # define the entry point:indexer
     workflow.set_entry_point("indexer")

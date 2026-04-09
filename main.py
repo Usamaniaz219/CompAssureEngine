@@ -13,7 +13,7 @@ from backend.src.graph.workflow import app
 logging.basicConfig(level=logging.INFO
                     ,format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 
-logger = logging.getLogger("brand-project-yt-ruuner")
+logger = logging.getLogger("brand-project-yt-runer")
 
 def run_cli_simulation():
     '''
@@ -24,7 +24,7 @@ def run_cli_simulation():
 
     # Define the initial state
     initial_inputs ={
-        "video_url" : "",
+        "video_url" : "https://youtu.be/dT7S75eYhcQ",
         "video_id" : f"vid_{session_id[:8]}",
         "compliance_results": [],
         "errors": []
