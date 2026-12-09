@@ -1,7 +1,7 @@
 [project]
 name = "compassureengine"
 version = "0.1.0"
-description = "Add your description here"
+description = "Audits video ads against brand and regulatory rules with LangGraph, Azure Video Indexer and Azure OpenAI RAG."
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
@@ -27,5 +27,5 @@ dependencies = [
     "sqlalchemy>=2.0.45",
     "streamlit>=1.52.2",
     "uvicorn>=0.40.0",
-    
+    "yt-dlp>=2025.1.1",
 ]
