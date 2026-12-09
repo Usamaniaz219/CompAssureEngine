@@ -1,109 +1,183 @@
-# Compliance Assurance Engine 
+# Compliance Assurance Engine
 
-## Overview
+[![Python 3.13](https://img.shields.io/badge/python-3.13-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![LangGraph](https://img.shields.io/badge/LangGraph-1C3C3C?logo=langgraph&logoColor=white)](https://langchain-ai.github.io/langgraph/)
+[![Azure](https://img.shields.io/badge/Azure%20AI-0078D4?logo=microsoftazure&logoColor=white)](https://azure.microsoft.com/products/ai-services)
+[![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-Compliance Assurance Engine is a robust video compliance auditing system designed to automatically analyze and evaluate video content against regulatory and brand guidelines. It implements an AI driven, highly scalable pipeline that integrates state of the art Azure AI Services with the powerful workflow orchestration of LangGraph.
+Audits a video ad against brand and regulatory rules and returns a **PASS/FAIL** verdict with a list of violations.
 
-The system downloads a target video (e.g., from YouTube), processes the audio and visual components using Azure Video Indexer to extract transcripts and OCR data, and then leverages a Retrieval Augmented Generation (RAG) system using Azure OpenAI and Azure AI Search to confidently audit the content against established brand rules.
+Give it a video URL. It downloads the video, extracts the spoken transcript and on-screen text with Azure Video Indexer, retrieves the most relevant rules from your guideline PDFs in Azure AI Search, and asks Azure OpenAI to check the content against those rules. The result is structured JSON, available from a CLI or a FastAPI endpoint.
 
-## Core Architecture
+## How it works
 
-The workflow is modeled as a Directed Acyclic Graph (DAG) using **LangGraph**, where nodes correspond to distinct processing phases. The current architecture features a clean two-step pipeline:
+The workflow is a two-node [LangGraph](https://langchain-ai.github.io/langgraph/) graph:
 
 ```mermaid
 graph TD
-    A([Start: Video URL]) --> B[Indexer Node]
-    
-    subgraph B_Phase [Indexer Phase]
-        B --> C[Download Video <br/> yt-dlp]
-        C --> D[Upload & Index <br/> Azure Video Indexer]
-        D --> E[Extract Transcript & OCR]
+    A([Video URL]) --> B[Indexer node]
+
+    subgraph B_Phase [Indexer]
+        B --> C[Download video<br/>yt-dlp]
+        C --> D[Upload and index<br/>Azure Video Indexer]
+        D --> E[Extract transcript and OCR text]
     end
-    
-    E --> F[Compliance Auditor Node]
-    
-    subgraph F_Phase [Auditor Phase]
-        F --> G[Retrieve Brand Rules <br/> Azure AI Search]
-        G --> H[Analyze Content RAG <br/> Azure OpenAI]
+
+    E --> F[Auditor node]
+
+    subgraph F_Phase [Auditor]
+        F --> G[Retrieve relevant rules<br/>Azure AI Search]
+        G --> H[Check content against rules<br/>Azure OpenAI]
     end
-    
-    H --> I([End: Strict JSON Result <br/> PASS/FAIL & Violations])
-    
+
+    H --> I([JSON result<br/>PASS/FAIL and violations])
+
     style A fill:#D5E8D4,stroke:#82B366,stroke-width:2px,color:#000
     style B fill:#DAE8FC,stroke:#6C8EBF,stroke-width:2px,color:#000
     style F fill:#DAE8FC,stroke:#6C8EBF,stroke-width:2px,color:#000
     style I fill:#FFE6CC,stroke:#D79B00,stroke-width:2px,color:#000
 ```
 
-## Key Technologies
-- **Python >= 3.12**
-- **LangGraph & LangChain**: For workflow orchestration and connecting LLMs to tools.
-- **FastAPI**: To expose the workflow as a REST API.
-- **Pydantic**: For type safety, API model validation, and structured output formatting.
-- **Azure AI Services**:
-  - *Azure Video Indexer* (Video Analytics and Transcription)
-  - *Azure OpenAI* (LLM Chat & Embedding Generation)
-  - *Azure AI Search* (Vector Database for RAG)
-- **yt-dlp**: Seamless YouTube video downloading functionality.
+1. **Index the rules (once).** `backend/scripts/index_documents.py` splits the guideline PDFs in `backend/data/` into chunks, embeds them with Azure OpenAI, and stores them in an Azure AI Search index.
+2. **Indexer node.** Downloads the video with `yt-dlp`, uploads it to Azure Video Indexer, waits for processing, and keeps the transcript and OCR text.
+3. **Auditor node.** Uses the transcript and OCR text as a query to retrieve the 3 most relevant rule chunks, then asks the chat model to list each violation with a category, severity and description, and to return an overall `PASS` or `FAIL` plus a summary report.
 
-## Setup & configuration
+If the video can't be processed (for example, no transcript is produced), the audit is skipped and the result is `FAIL` with the reason in the report.
 
-The project requires multiple environment variables for Azure configurations. Create a `.env` file at the root:
+## Tech stack
+
+| Area | Tools |
+| --- | --- |
+| Orchestration | LangGraph, LangChain |
+| Video analysis | Azure Video Indexer, yt-dlp |
+| Retrieval | Azure AI Search, Azure OpenAI embeddings (`text-embedding-3-small`) |
+| Reasoning | Azure OpenAI chat model |
+| API | FastAPI, Pydantic, Uvicorn |
+| Observability | Azure Monitor OpenTelemetry (Application Insights), optional |
+| Tooling | Python 3.13, uv |
+
+## Project structure
+
+```
+├── main.py                          # CLI: runs one audit and prints the report
+├── backend/
+│   ├── data/                        # Guideline PDFs to index as rules
+│   ├── scripts/index_documents.py   # Loads the PDFs into Azure AI Search
+│   └── src/
+│       ├── api/server.py            # FastAPI app: POST /audit, GET /health
+│       ├── api/telemetry.py         # Application Insights setup
+│       ├── graph/workflow.py        # LangGraph graph: indexer → auditor
+│       ├── graph/nodes.py           # Indexer and auditor nodes
+│       ├── graph/state.py           # Shared graph state and result schema
+│       └── services/video_indexer.py  # Azure Video Indexer client
+├── pyproject.toml
+└── uv.lock
+```
+
+## Getting started
+
+### Prerequisites
+
+- Python 3.13 and [uv](https://docs.astral.sh/uv/)
+- An Azure subscription with:
+  - an **Azure Video Indexer** account
+  - an **Azure OpenAI** resource with a chat deployment and an embedding deployment named `text-embedding-3-small`
+  - an **Azure AI Search** service
+- The [Azure CLI](https://learn.microsoft.com/cli/azure/), signed in with `az login`. Video Indexer access uses `DefaultAzureCredential`.
+
+### 1. Install
+
+```bash
+git clone https://github.com/Usamaniaz219/CompAssureEngine.git
+cd CompAssureEngine
+uv sync
+```
+
+### 2. Configure
+
+Create a `.env` file in the project root:
 
 ```env
 # Azure Video Indexer
 AZURE_VI_ACCOUNT_ID="your_account_id"
 AZURE_VI_LOCATION="your_vi_location"
-AZURE_SUBSCRIPTION_ID="your_sub_id"
+AZURE_SUBSCRIPTION_ID="your_subscription_id"
 AZURE_RESOURCE_GROUP="your_resource_group"
 AZURE_VI_NAME="your_vi_account_name"
 
 # Azure OpenAI
+AZURE_OPENAI_ENDPOINT="https://your-resource.openai.azure.com/"
+AZURE_OPENAI_API_KEY="your_openai_key"
+AZURE_OPENAI_API_VERSION="2024-02-01"
 AZURE_OPENAI_CHAT_DEPLOYMENT="your_chat_deployment_name"
-AZURE_OPENAI_API_VERSION="your_api_version"
+AZURE_OPENAI_EMBEDDING_DEPLOYMENT="text-embedding-3-small"
 
-# Azure AI Search (Vector Database)
-AZURE_SEARCH_ENDPOINT="your_search_endpoint"
+# Azure AI Search
+AZURE_SEARCH_ENDPOINT="https://your-search.search.windows.net"
 AZURE_SEARCH_API_KEY="your_search_key"
 AZURE_SEARCH_INDEX_NAME="your_index_name"
 
-# Telemetry (Optional)
+# Optional: Application Insights telemetry
 APPLICATIONINSIGHTS_CONNECTION_STRING="InstrumentationKey=..."
 ```
 
-*(Note: Identity is managed by `DefaultAzureCredential`, so ensure you are authenticated in Azure CLI before running.)*
+### 3. Load the rules
 
-## Running the Application
+Put your brand or regulatory guideline PDFs in `backend/data/`, then index them:
 
-### 1. CLI Execution
-To simulate a video compliance audit request from the command line:
 ```bash
-python main.py
+uv run python backend/scripts/index_documents.py
 ```
-This will output the initial inputs, execute the compliance workflow, and print a formatted summary report to the console showing pass/fail status and violations found.
 
-### 2. FastAPI Web Server
-To run the server and expose the `/audit` HTTP REST endpoint:
+Run this again whenever the guideline PDFs change. Without this step the auditor has no rules to check against.
+
+### 4. Run an audit
+
+**From the command line** (audits the sample video URL set in `main.py`):
+
+```bash
+uv run python main.py
+```
+
+**As an API:**
+
 ```bash
 uv run uvicorn backend.src.api.server:app --reload
 ```
 
-Once running:
-- **API Documentation**: [http://localhost:8000/docs](http://localhost:8000/docs)
-- **Health Check**: `GET http://localhost:8000/health`
-- **Main Audit Endpoint**: `POST http://localhost:8000/audit`
+- Interactive docs: http://localhost:8000/docs
+- Health check: `GET /health`
+- Audit: `POST /audit`
 
-Example cURL request:
 ```bash
-curl -X 'POST' \
-  'http://localhost:8000/audit' \
-  -H 'accept: application/json' \
-  -H 'Content-Type: application/json' \
-  -d '{
-  "video_url": "https://youtu.be/dT7S75eYhcQ"
-}'
+curl -X POST http://localhost:8000/audit \
+  -H "Content-Type: application/json" \
+  -d '{"video_url": "https://youtu.be/dT7S75eYhcQ"}'
 ```
 
-## Extensibility
+Example response shape:
 
-Due to the LangGraph design, new nodes can easily be introduced to the pipeline in `backend/src/graph/workflow.py`. For example, one could add an `alert_node` to automatically email stakeholders if a critical brand violation occurs or an `audio_analyzer_node` to check for copyright strike material.
+```json
+{
+  "session_id": "3f1c…",
+  "video_id": "vid_3f1c2a9b",
+  "status": "FAIL",
+  "final_report": "Summary of the audit…",
+  "compliance_results": [
+    {
+      "category": "Claim Validation",
+      "severity": "CRITICAL",
+      "description": "The ad makes a performance claim with no supporting evidence."
+    }
+  ]
+}
+```
+
+## Extending the pipeline
+
+New steps are new nodes in `backend/src/graph/workflow.py`. For example, an `alert_node` could email stakeholders when a critical violation is found, or an `audio_analyzer_node` could check for copyrighted music.
+
+## License
+
+Released under the [MIT License](LICENSE).
