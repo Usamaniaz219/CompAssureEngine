@@ -3,7 +3,7 @@ import logging
 from fastapi import FastAPI,HTTPException
 
 from pydantic import BaseModel
-from typing import List,Optional
+from typing import List
 
 # Load envirnment variables
 from dotenv import load_dotenv
@@ -84,7 +84,7 @@ async def audit_video(request:AuditRequest):
          )
     except Exception as e:
         logger.error(f"Audit Failed : {str(e)}")
-        raise HTTPException
+        raise HTTPException(status_code=500, detail="Audit failed. Check the server logs.")
     
 # health check endpoint
 @app.get("/health")

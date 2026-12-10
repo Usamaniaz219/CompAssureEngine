@@ -20,6 +20,7 @@ class VideoAuditState(TypedDict):
     # input parameters
     video_url: str
     video_id: str
+    azure_video_id: Optional[str]  # set after upload; reused if present
 
     # ingestion and extraction data
     local_file_path: Optional[str]

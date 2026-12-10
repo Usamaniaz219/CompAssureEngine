@@ -5,7 +5,6 @@ Main execcution entry point for the compliance Assurance system
 import uuid
 import json
 import logging
-from pprint import pprint
 from dotenv import load_dotenv
 load_dotenv(override=True)
 

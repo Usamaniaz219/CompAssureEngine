@@ -2,15 +2,14 @@ import json
 import os
 import logging
 import re
-from typing import Dict,Any,List
+from typing import Dict,Any
 
 from langchain_openai import AzureChatOpenAI,AzureOpenAIEmbeddings
 from langchain_community.vectorstores import AzureSearch
-from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.messages import SystemMessage, HumanMessage
 
 # import state schema
-from backend.src.graph.state import VideoAuditState,ComplianceIssue
+from backend.src.graph.state import VideoAuditState
 
 # import services
 from backend.src.services.video_indexer import VideoIndexerService
@@ -87,7 +86,7 @@ def video_indexer_node(state: VideoAuditState) -> Dict[str, Any]:
         logger.error(f"Error in video indexing node: {str(e)}")
 
         return {
-            "error": [str(e)],
+            "errors": [str(e)],
             "final_status": "FAIL",
             "transcript": "",
             "ocr_text": [],
@@ -105,9 +104,10 @@ def audit_content_node(state: VideoAuditState) -> Dict[str, Any]:
     
     if not transcript:
         logger.warning("No transcript available. Skipping Audit.")
+        reason = "; ".join(state.get("errors") or []) or "No Transcript"
         return {
             "final_status": "FAIL",
-            "final_report": "Audit skipped because video processing failed (No Transcript)."
+            "final_report": f"Audit skipped because video processing failed ({reason})."
         }
 
     # Initialize Clients
