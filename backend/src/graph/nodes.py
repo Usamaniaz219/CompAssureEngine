@@ -118,7 +118,9 @@ def audit_content_node(state: VideoAuditState) -> Dict[str, Any]:
     )
 
     embeddings = AzureOpenAIEmbeddings(
-        azure_deployment="text-embedding-3-small",
+        # Must match the deployment used by backend/scripts/index_documents.py,
+        # or queries are embedded with a different model than the index.
+        azure_deployment=os.getenv("AZURE_OPENAI_EMBEDDING_DEPLOYMENT", "text-embedding-3-small"),
         openai_api_version=os.getenv("AZURE_OPENAI_API_VERSION"),
     )
 

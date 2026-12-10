@@ -23,6 +23,7 @@ def index_docs():
     # define paths, we look for data folder
     current_dir = os.path.dirname(os.path.abspath(__file__))
     data_folder = os.path.join(current_dir, '..', 'data')
+    index_name = os.getenv("AZURE_SEARCH_INDEX_NAME")
 
     # check the environment variables for Azure Search
     logger.info("="*60)
@@ -68,11 +69,11 @@ def index_docs():
     # intialize the azure search
     try:
         logger.info("Initializing Azure AI Search Vector Store...")
-        embeddings = AzureOpenAIEmbeddings(
+        vector_store = AzureSearch(
             azure_search_endpoint = os.getenv("AZURE_SEARCH_ENDPOINT"),
             azure_search_key = os.getenv("AZURE_SEARCH_API_KEY"),
             index_name = index_name,
-            embeddings_function = embeddings.embed_query,
+            embedding_function = embeddings.embed_query,
         )
 
         logger.info(f"Vector Store initialized successfully for {index_name}.")
@@ -86,6 +87,7 @@ def index_docs():
     pdf_files = glob.glob(os.path.join(data_folder, "*.pdf"))
     if not pdf_files:
         logger.warning(f"No PDF files found in {data_folder}. Please add some PDF documents.")
+        return
     logger.info(f"Found {len(pdf_files)} PDFs to process: {[os.path.basename(f) for f in pdf_files]}.")
 
     all_splits = []
@@ -109,25 +111,22 @@ def index_docs():
         except Exception as e:
             logger.error(f"Error processing {os.path.basename(pdf_file)}: {str(e)}")
 
-        # upload to Azure
-        if all_splits:
-            logger.info(f"Uploading {len(all_splits)} chunks to Azure AI Search Index {index_name}...")
-            try:
-                # Azure search accepts batches automatically via this method
-                vector_store.add_documents(documents=all_splits)
-                logger.info("="*60)
-                logger.info("indexing completed! Knowledge base is ready for retrieval....")
-                logger.info(f"Total chunks indexed: {len(all_splits)}")
-                logger.info("="*60)
-            except Exception as e:
-                logger.error(f"Failed to upload documents to Azure AI Search: {str(e)}")
-                logger.error("Please check your Azure Search configuration and ensure the index is set up correctly.")
-        else:
-            logger.warning("No document chunks to upload to Azure AI Search.")
+    # upload to Azure
+    if all_splits:
+        logger.info(f"Uploading {len(all_splits)} chunks to Azure AI Search Index {index_name}...")
+        try:
+            # Azure search accepts batches automatically via this method
+            vector_store.add_documents(documents=all_splits)
+            logger.info("="*60)
+            logger.info("indexing completed! Knowledge base is ready for retrieval....")
+            logger.info(f"Total chunks indexed: {len(all_splits)}")
+            logger.info("="*60)
+        except Exception as e:
+            logger.error(f"Failed to upload documents to Azure AI Search: {str(e)}")
+            logger.error("Please check your Azure Search configuration and ensure the index is set up correctly.")
+    else:
+        logger.warning("No document chunks to upload to Azure AI Search.")
+
+
 if __name__ == "__main__":
-    index_docs()                                                                                                                                              
-
-    
-
-    
- 
+    index_docs()
