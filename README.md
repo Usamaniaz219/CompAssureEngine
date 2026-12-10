@@ -124,7 +124,7 @@ APPLICATIONINSIGHTS_CONNECTION_STRING="InstrumentationKey=..."
 
 ### 3. Load the rules
 
-Put your brand or regulatory guideline PDFs in `backend/data/`, then index them:
+Put your brand or regulatory guideline PDFs in `backend/data/`, then index them. The repo includes one sample rule set, the FTC's public-domain [*Disclosures 101 for Social Media Influencers*](backend/data/1001a-influencer-guide-508_1.pdf).
 
 ```bash
 uv run python backend/scripts/index_documents.py
