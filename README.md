@@ -1,5 +1,6 @@
 # Compliance Assurance Engine
 
+[![CI](https://github.com/Usamaniaz219/CompAssureEngine/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/Usamaniaz219/CompAssureEngine/actions/workflows/ci.yml)
 [![Python 3.13](https://img.shields.io/badge/python-3.13-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![LangGraph](https://img.shields.io/badge/LangGraph-1C3C3C?logo=langgraph&logoColor=white)](https://langchain-ai.github.io/langgraph/)
 [![Azure](https://img.shields.io/badge/Azure%20AI-0078D4)](https://azure.microsoft.com/products/ai-services)
@@ -71,6 +72,7 @@ If the video can't be processed (for example, no transcript is produced), the au
 │       ├── graph/nodes.py           # Indexer and auditor nodes
 │       ├── graph/state.py           # Shared graph state and result schema
 │       └── services/video_indexer.py  # Azure Video Indexer client
+├── tests/                           # Pytest suite with Azure faked out
 ├── pyproject.toml
 └── uv.lock
 ```
@@ -173,6 +175,15 @@ Example response shape:
   ]
 }
 ```
+
+## Tests
+
+```bash
+uv sync
+uv run pytest -v
+```
+
+The tests replace Azure Video Indexer, Azure OpenAI and Azure AI Search with fakes, so they need no credentials and cost nothing. They run the LangGraph pipeline end to end: a clean video passing, violations being reported (including LLM output wrapped in a Markdown code fence), unsupported URLs, duplicate uploads reusing the existing Azure video, and unparseable LLM output failing safely. They also cover the FastAPI endpoints and the Video Indexer response parser.
 
 ## Extending the pipeline
 
